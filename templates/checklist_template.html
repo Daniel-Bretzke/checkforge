@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__CHECKFORGE_TITLE__</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Fallback palette applied ONLY when opened standalone outside Antigravity */
+    html.cf-standalone {
+      --background: #0f1117;
+      --card: #161922;
+      --foreground: #e6e8ef;
+      --muted-foreground: #949bb0;
+      --placeholder: #6b7280;
+      --border: #262b38;
+      --secondary: #222736;
+      --secondary-foreground: #d8dce8;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+    }
+    html.cf-standalone.cf-light {
+      --background: #f5f7fb;
+      --card: #ffffff;
+      --foreground: #111827;
+      --muted-foreground: #6b7280;
+      --placeholder: #9ca3af;
+      --border: #e5e7eb;
+      --secondary: #eef2f7;
+      --secondary-foreground: #1f2937;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    .cf-checkbox {
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      cursor: pointer;
+    }
+    .cf-btn {
+      transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+    .cf-btn:hover {
+      opacity: 0.88;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 py-5 space-y-4">
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div class="min-w-0">
+          <h1 id="cf-title" class="text-lg font-semibold tracking-tight"></h1>
+          <p id="cf-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+          <span id="persist-badge" class="px-2.5 py-1 rounded-md border border-[var(--border)] font-medium">
+            Verificando persistencia...
+          </span>
+          <span id="summary-badge" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono tabular-nums">
+            0 / 0 (0%)
+          </span>
+          <span id="fail-badge" class="px-2.5 py-1 rounded-md border font-mono tabular-nums hidden" style="color: var(--error); border-color: var(--error);">
+            0 falhas
+          </span>
+          <button id="btn-theme" type="button" class="cf-btn hidden px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+            Tema
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+        <div id="progress-bar" class="h-full transition-all duration-200" style="width: 0%; background-color: var(--primary);"></div>
+      </div>
+
+      <!-- Search + Filters -->
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Buscar por titulo ou observacao..."
+          class="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-1"
+        />
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button data-filter="all" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Todos</button>
+          <button data-filter="pending" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Pendentes</button>
+          <button data-filter="done" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Concluidos</button>
+          <button data-filter="failed" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Falhas</button>
+          <button data-filter="na" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">N/A</button>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-expand-all" type="button" class="cf-btn px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Expandir tudo</button>
+          <button id="btn-collapse-all" type="button" class="cf-btn px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Recolher tudo</button>
+          <button id="btn-toggle-add" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">+ Adicionar item</button>
+          <button id="btn-copy-report" type="button" class="cf-btn px-2.5 py-1 rounded-md cursor-pointer font-medium" style="background-color: var(--primary); color: var(--primary-foreground);">Copiar relatorio para IA</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-save-json" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Salvar JSON</button>
+          <button id="btn-load-json" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Carregar JSON</button>
+          <button id="btn-export-html" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Exportar HTML</button>
+          <button id="btn-reset" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Zerar</button>
+          <input id="file-load-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Add Item Panel -->
+      <div id="add-item-panel" class="hidden pt-2 border-t border-[var(--border)] flex flex-col sm:flex-row gap-2 text-xs">
+        <select id="add-block-select" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"></select>
+        <input id="add-item-text" type="text" placeholder="Descreva o novo item de teste ou tarefa..." class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        <button id="btn-confirm-add" type="button" class="cf-btn px-3 py-1.5 rounded-lg font-medium cursor-pointer" style="background-color: var(--primary); color: var(--primary-foreground);">Adicionar</button>
+      </div>
+
+      <div id="toast" class="hidden text-xs font-medium px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)]"></div>
+    </header>
+
+    <!-- Blocks Container -->
+    <main id="blocks-container" class="space-y-3"></main>
+  </div>
+
+  <script>
+    // __CHECKFORGE_CONFIG_START__
+    const CONFIG = __CHECKFORGE_CONFIG__;
+    // __CHECKFORGE_CONFIG_END__
+
+    // __CHECKFORGE_STATE_START__
+    const INITIAL_STATE = __CHECKFORGE_INITIAL_STATE__;
+    // __CHECKFORGE_STATE_END__
+
+    const STORAGE_KEY = 'checkforge_' + (CONFIG.id || 'default');
+    let state = normalizeState(INITIAL_STATE);
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let persistMode = 'temp'; // 'disk' | 'local' | 'temp'
+    let diskSaveTimer = null;
+    let fileHandle = null;
+
+    function normalizeState(raw) {
+      const s = raw && typeof raw === 'object' ? raw : {};
+      return {
+        version: 1,
+        updatedAt: s.updatedAt || null,
+        status: s.status && typeof s.status === 'object' ? { ...s.status } : {},
+        notes: s.notes && typeof s.notes === 'object' ? { ...s.notes } : {},
+        collapsed: s.collapsed && typeof s.collapsed === 'object' ? { ...s.collapsed } : {},
+        customItems: Array.isArray(s.customItems) ? s.customItems.slice() : []
+      };
+    }
+
+    function detectStandaloneTheme() {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+      if (!bg) {
+        document.documentElement.classList.add('cf-standalone');
+        const btnTheme = document.getElementById('btn-theme');
+        btnTheme.classList.remove('hidden');
+        try {
+          if (localStorage.getItem('checkforge_theme') === 'light') {
+            document.documentElement.classList.add('cf-light');
+          }
+        } catch (e) {}
+        btnTheme.addEventListener('click', () => {
+          const isLight = document.documentElement.classList.toggle('cf-light');
+          try { localStorage.setItem('checkforge_theme', isLight ? 'light' : 'dark'); } catch (e) {}
+        });
+      }
+    }
+
+    function canUseLocalStorage() {
+      try {
+        const k = '__cf_test__';
+        localStorage.setItem(k, '1');
+        localStorage.removeItem(k);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updatePersistBadge(saving) {
+      const badge = document.getElementById('persist-badge');
+      if (persistMode === 'disk') {
+        badge.textContent = saving ? 'Salvando em disco...' : 'Salvo em disco';
+        badge.style.color = 'var(--success, #22c55e)';
+        badge.style.borderColor = 'var(--success, #22c55e)';
+      } else if (persistMode === 'local') {
+        badge.textContent = 'Salvo no navegador';
+        badge.style.color = 'var(--muted-foreground)';
+        badge.style.borderColor = 'var(--border)';
+      } else {
+        badge.textContent = 'Modo temporario - salve o JSON';
+        badge.style.color = 'var(--warning, #f59e0b)';
+        badge.style.borderColor = 'var(--warning, #f59e0b)';
+      }
+    }
+
+    async function initPersistence() {
+      // Layer 1: Check local CheckForge server (/state)
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        try {
+          const res = await fetch('/state', { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+              state = normalizeState(data);
+            }
+            persistMode = 'disk';
+            updatePersistBadge(false);
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // Layer 3: localStorage fallback
+      if (canUseLocalStorage()) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (!state.updatedAt || (parsed.updatedAt && parsed.updatedAt >= state.updatedAt)) {
+              state = normalizeState(parsed);
+            }
+          }
+          persistMode = 'local';
+          updatePersistBadge(false);
+          return;
+        } catch (e) {}
+      }
+
+      persistMode = 'temp';
+      updatePersistBadge(false);
+    }
+
+    function saveState(immediate) {
+      state.updatedAt = new Date().toISOString();
+      if (persistMode === 'local') {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+      if (persistMode === 'disk') {
+        updatePersistBadge(true);
+        const send = async () => {
+          try {
+            await fetch('/state', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state)
+            });
+            updatePersistBadge(false);
+          } catch (e) {
+            showToast('Erro ao salvar em disco. Use Salvar JSON como backup.');
+          }
+        };
+        clearTimeout(diskSaveTimer);
+        if (immediate) send();
+        else diskSaveTimer = setTimeout(send, 250);
+      }
+    }
+
+    function getAllBlocksWithItems() {
+      return (CONFIG.blocks || []).map(b => {
+        const extra = state.customItems
+          .filter(ci => ci.blockId === b.id)
+          .map(ci => [ci.id, ci.text, true]);
+        return {
+          id: b.id,
+          title: b.title,
+          items: [...b.items.map(it => [it[0], it[1], false]), ...extra]
+        };
+      });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function updateSummary() {
+      const blocks = getAllBlocksWithItems();
+      let total = 0, done = 0, fails = 0, na = 0;
+      for (const b of blocks) {
+        for (const [id] of b.items) {
+          const st = state.status[id] || 'pending';
+          if (st === 'na') { na++; continue; }
+          total++;
+          if (st === 'done') done++;
+          if (st === 'failed') fails++;
+        }
+      }
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const naSuffix = na > 0 ? ` | ${na} N/A` : '';
+      document.getElementById('summary-badge').textContent = `${done} / ${total} (${pct}%)${naSuffix}`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      const failBadge = document.getElementById('fail-badge');
+      if (fails > 0) {
+        failBadge.textContent = `${fails} falha${fails > 1 ? 's' : ''}`;
+        failBadge.classList.remove('hidden');
+      } else {
+        failBadge.classList.add('hidden');
+      }
+    }
+
+    function updateFilterButtons() {
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const isActive = btn.dataset.filter === activeFilter;
+        if (isActive) {
+          btn.style.backgroundColor = 'var(--primary)';
+          btn.style.color = 'var(--primary-foreground)';
+          btn.style.borderColor = 'var(--primary)';
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.style.color = 'var(--foreground)';
+          btn.style.borderColor = 'var(--border)';
+        }
+      });
+    }
+
+    function matchesFilter(id, text) {
+      const st = state.status[id] || 'pending';
+      if (activeFilter !== 'all' && st !== activeFilter) return false;
+      if (searchQuery) {
+        const note = (state.notes[id] || '').toLowerCase();
+        if (!text.toLowerCase().includes(searchQuery) && !note.includes(searchQuery)) return false;
+      }
+      return true;
+    }
+
+    function render() {
+      const container = document.getElementById('blocks-container');
+      container.innerHTML = '';
+      const blocks = getAllBlocksWithItems();
+
+      for (const block of blocks) {
+        const visibleItems = block.items.filter(([id, text]) => matchesFilter(id, text));
+        if (visibleItems.length === 0 && (searchQuery || activeFilter !== 'all')) continue;
+
+        const activeItems = block.items.filter(([id]) => (state.status[id] || 'pending') !== 'na');
+        const blockTotal = activeItems.length;
+        const blockDone = activeItems.filter(([id]) => state.status[id] === 'done').length;
+        const blockFails = activeItems.filter(([id]) => state.status[id] === 'failed').length;
+        const isCollapsed = !!state.collapsed[block.id] && !searchQuery;
+
+        const card = document.createElement('section');
+        card.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden';
+
+        const header = document.createElement('button');
+        header.type = 'button';
+        header.className = 'w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer hover:opacity-90 border-b border-[var(--border)]';
+        header.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono text-xs text-[var(--muted-foreground)]">${isCollapsed ? '[+]' : '[-]'}</span>
+            <h2 class="text-sm font-semibold truncate"></h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
+            ${blockFails > 0 ? `<span style="color: var(--error);">${blockFails} falha${blockFails > 1 ? 's' : ''}</span>` : ''}
+            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${blockDone}/${blockTotal}</span>
+          </div>
+        `;
+        header.querySelector('h2').textContent = block.title;
+        header.addEventListener('click', () => {
+          state.collapsed[block.id] = !state.collapsed[block.id];
+          saveState(true);
+          render();
+        });
+        card.appendChild(header);
+
+        if (!isCollapsed) {
+          const list = document.createElement('div');
+          list.className = 'divide-y divide-[var(--border)]';
+
+          for (const [id, text, isCustom] of visibleItems) {
+            const st = state.status[id] || 'pending';
+            const isDone = st === 'done';
+            const isFailed = st === 'failed';
+            const isNA = st === 'na';
+            const noteVal = state.notes[id] || '';
+
+            const row = document.createElement('div');
+            row.className = `px-4 py-2.5 flex flex-col gap-2 ${isFailed ? 'border-l-4' : ''}`;
+            if (isFailed) row.style.borderLeftColor = 'var(--error)';
+
+            const top = document.createElement('div');
+            top.className = 'flex items-start gap-3';
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = isDone;
+            cb.className = 'cf-checkbox mt-0.5 accent-[var(--primary)]';
+            cb.addEventListener('change', () => {
+              state.status[id] = cb.checked ? 'done' : 'pending';
+              saveState(true);
+              render();
+            });
+
+            const lbl = document.createElement('span');
+            lbl.className = `flex-1 text-xs leading-relaxed cursor-pointer select-none ${
+              isDone || isNA ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'
+            }`;
+            lbl.textContent = text;
+            lbl.addEventListener('click', () => {
+              state.status[id] = state.status[id] === 'done' ? 'pending' : 'done';
+              saveState(true);
+              render();
+            });
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1.5 shrink-0';
+
+            const failBtn = document.createElement('button');
+            failBtn.type = 'button';
+            failBtn.className = 'cf-btn px-2 py-0.5 text-xs rounded border cursor-pointer';
+            failBtn.textContent = isFailed ? 'Falhou' : 'Falha';
+            failBtn.style.borderColor = isFailed ? 'var(--error)' : 'var(--border)';
+            failBtn.style.color = isFailed ? 'var(--error)' : 'var(--muted-foreground)';
+            failBtn.addEventListener('click', () => {
+              state.status[id] = isFailed ? 'pending' : 'failed';
+              saveState(true);
+              render();
+            });
+
+            const naBtn = document.createElement('button');
+            naBtn.type = 'button';
+            naBtn.className = 'cf-btn px-2 py-0.5 text-xs rounded border cursor-pointer';
+            naBtn.textContent = 'N/A';
+            naBtn.style.borderColor = isNA ? 'var(--warning, #f59e0b)' : 'var(--border)';
+            naBtn.style.color = isNA ? 'var(--warning, #f59e0b)' : 'var(--muted-foreground)';
+            naBtn.addEventListener('click', () => {
+              state.status[id] = isNA ? 'pending' : 'na';
+              saveState(true);
+              render();
+            });
+
+            actions.appendChild(failBtn);
+            actions.appendChild(naBtn);
+
+            if (isCustom) {
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'cf-btn px-1.5 py-0.5 text-xs rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer';
+              delBtn.textContent = 'x';
+              delBtn.title = 'Remover item adicionado';
+              delBtn.addEventListener('click', () => {
+                state.customItems = state.customItems.filter(ci => ci.id !== id);
+                delete state.status[id];
+                delete state.notes[id];
+                saveState(true);
+                render();
+              });
+              actions.appendChild(delBtn);
+            }
+
+            top.appendChild(cb);
+            top.appendChild(lbl);
+            top.appendChild(actions);
+            row.appendChild(top);
+
+            if (isFailed || noteVal) {
+              const noteInput = document.createElement('input');
+              noteInput.type = 'text';
+              noteInput.value = noteVal;
+              noteInput.placeholder = 'Descreva o erro ou observacao deste item...';
+              noteInput.className = 'ml-7 px-2.5 py-1 text-xs rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none';
+              noteInput.addEventListener('input', () => {
+                state.notes[id] = noteInput.value;
+                saveState(false);
+              });
+              row.appendChild(noteInput);
+            }
+
+            list.appendChild(row);
+          }
+
+          card.appendChild(list);
+        }
+
+        container.appendChild(card);
+      }
+
+      updateSummary();
+      updateFilterButtons();
+    }
+
+    function populateBlockSelect() {
+      const sel = document.getElementById('add-block-select');
+      sel.innerHTML = '';
+      for (const b of (CONFIG.blocks || [])) {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = b.title;
+        sel.appendChild(opt);
+      }
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function saveJsonFile() {
+      const payload = JSON.stringify(state, null, 2);
+      const suggested = (CONFIG.id || 'checklist') + '_state.json';
+      if (window.showSaveFilePicker) {
+        try {
+          if (!fileHandle) {
+            fileHandle = await window.showSaveFilePicker({
+              suggestedName: suggested,
+              types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+            });
+          }
+          const writable = await fileHandle.createWritable();
+          await writable.write(payload);
+          await writable.close();
+          showToast('Estado salvo no arquivo JSON.');
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      downloadBlob(payload, suggested, 'application/json');
+      showToast('Download do arquivo JSON iniciado.');
+    }
+
+    async function loadJsonFile() {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+          });
+          fileHandle = handle;
+          const file = await handle.getFile();
+          const text = await file.text();
+          state = normalizeState(JSON.parse(text));
+          saveState(true);
+          render();
+          showToast('Estado carregado com sucesso.');
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      document.getElementById('file-load-input').click();
+    }
+
+    function exportUpdatedHtml() {
+      const docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const stateBlock = '// __CHECKFORGE_STATE_START__\n    const INITIAL_STATE = ' +
+        JSON.stringify(state) + ';\n    // __CHECKFORGE_STATE_END__';
+      const updated = docHtml.replace(
+        /\/\/ __CHECKFORGE_STATE_START__[\s\S]*?\/\/ __CHECKFORGE_STATE_END__/,
+        () => stateBlock
+      );
+      downloadBlob(updated, (CONFIG.id || 'checklist') + '_salvo.html', 'text/html;charset=utf-8');
+      showToast('HTML atualizado exportado com suas marcacoes.');
+    }
+
+    function buildMarkdownReport() {
+      const blocks = getAllBlocksWithItems();
+      const failedLines = [];
+      let total = 0, done = 0, na = 0;
+      for (const b of blocks) {
+        const shortBlock = b.title.split('—')[0].trim();
+        for (const [id, text] of b.items) {
+          const st = state.status[id] || 'pending';
+          if (st === 'na') { na++; continue; }
+          total++;
+          if (st === 'done') done++;
+          if (st === 'failed') {
+            const note = state.notes[id] ? ` — Obs: ${state.notes[id]}` : '';
+            failedLines.push(`- [${shortBlock}] ${text}${note}`);
+          }
+        }
+      }
+      const header = `## Relatorio: ${CONFIG.title} (${done}/${total} concluidos, ${failedLines.length} falha(s)${na ? `, ${na} N/A` : ''})`;
+      if (failedLines.length > 0) {
+        return `${header}\n\n### Falhas encontradas\n${failedLines.join('\n')}`;
+      }
+      return `${header}\n\nNenhuma falha marcada ate o momento.`;
+    }
+
+    // Bind events
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      render();
+    });
+
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+      state.collapsed = {};
+      saveState(true);
+      render();
+    });
+
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+      for (const b of (CONFIG.blocks || [])) state.collapsed[b.id] = true;
+      saveState(true);
+      render();
+    });
+
+    document.getElementById('btn-toggle-add').addEventListener('click', () => {
+      document.getElementById('add-item-panel').classList.toggle('hidden');
+      document.getElementById('add-item-text').focus();
+    });
+
+    document.getElementById('btn-confirm-add').addEventListener('click', () => {
+      const blockId = document.getElementById('add-block-select').value;
+      const input = document.getElementById('add-item-text');
+      const text = input.value.trim();
+      if (!text || !blockId) return;
+      state.customItems.push({
+        blockId,
+        id: 'custom_' + Date.now(),
+        text
+      });
+      input.value = '';
+      saveState(true);
+      render();
+      showToast('Item adicionado ao checklist.');
+    });
+
+    document.getElementById('add-item-text').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('btn-confirm-add').click();
+    });
+
+    document.getElementById('btn-save-json').addEventListener('click', saveJsonFile);
+    document.getElementById('btn-load-json').addEventListener('click', loadJsonFile);
+    document.getElementById('btn-export-html').addEventListener('click', exportUpdatedHtml);
+
+    document.getElementById('file-load-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        state = normalizeState(JSON.parse(text));
+        saveState(true);
+        render();
+        showToast('Estado carregado do JSON.');
+      } catch (err) {
+        showToast('Arquivo JSON invalido.');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state = normalizeState({});
+      saveState(true);
+      render();
+      showToast('Todas as marcacoes foram zeradas.');
+    });
+
+    document.getElementById('btn-copy-report').addEventListener('click', async () => {
+      const report = buildMarkdownReport();
+      try {
+        await navigator.clipboard.writeText(report);
+        showToast('Relatorio copiado para a area de transferencia.');
+      } catch (e) {
+        showToast('Nao foi possivel copiar automaticamente.');
+      }
+    });
+
+    // Boot
+    (async function boot() {
+      detectStandaloneTheme();
+      document.getElementById('cf-title').textContent = CONFIG.title || 'Checklist Interativo';
+      document.getElementById('cf-subtitle').textContent = CONFIG.subtitle || '';
+      populateBlockSelect();
+      await initPersistence();
+      render();
+    })();
+  </script>
+</body>
+</html>
