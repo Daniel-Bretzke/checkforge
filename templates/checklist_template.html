@@ -22,7 +22,7 @@
       --warning: #f59e0b;
       --error: #ef4444;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      font-size: 14px;
+      font-size: 16px;
     }
     html.cf-standalone.cf-light {
       --background: #f5f7fb;
@@ -40,9 +40,9 @@
       --error: #dc2626;
     }
     .cf-checkbox {
-      width: 18px;
-      height: 18px;
-      min-width: 18px;
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
       cursor: pointer;
     }
     .cf-btn {
@@ -54,77 +54,79 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-5xl mx-auto px-4 py-5 space-y-4">
+  <div class="w-full px-3 sm:px-5 py-4 space-y-4">
     <!-- Header -->
-    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3.5">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div class="min-w-0">
-          <h1 id="cf-title" class="text-lg font-semibold tracking-tight"></h1>
-          <p id="cf-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+          <h1 id="cf-title" class="text-xl sm:text-2xl font-bold tracking-tight"></h1>
+          <p id="cf-subtitle" class="text-sm text-[var(--muted-foreground)] mt-1"></p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
-          <span id="persist-badge" class="px-2.5 py-1 rounded-md border border-[var(--border)] font-medium">
+        <div class="flex flex-wrap items-center gap-2 text-sm shrink-0">
+          <span id="persist-badge" class="px-3 py-1 rounded-md border border-[var(--border)] font-medium">
             Verificando persistencia...
           </span>
-          <span id="summary-badge" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono tabular-nums">
+          <span id="summary-badge" class="px-3 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono tabular-nums font-medium">
             0 / 0 (0%)
           </span>
-          <span id="fail-badge" class="px-2.5 py-1 rounded-md border font-mono tabular-nums hidden" style="color: var(--error); border-color: var(--error);">
+          <span id="fail-badge" class="px-3 py-1 rounded-md border font-mono tabular-nums font-medium hidden" style="color: var(--error); border-color: var(--error);">
             0 falhas
           </span>
-          <button id="btn-theme" type="button" class="cf-btn hidden px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+          <button id="btn-font-down" type="button" title="Diminuir fonte" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer font-mono">A-</button>
+          <button id="btn-font-up" type="button" title="Aumentar fonte" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer font-mono">A+</button>
+          <button id="btn-theme" type="button" class="cf-btn hidden px-3 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
             Tema
           </button>
         </div>
       </div>
 
       <!-- Progress Bar -->
-      <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+      <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden">
         <div id="progress-bar" class="h-full transition-all duration-200" style="width: 0%; background-color: var(--primary);"></div>
       </div>
 
       <!-- Search + Filters -->
-      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+      <div class="flex flex-col lg:flex-row gap-2.5 pt-1">
         <input
           id="search-input"
           type="text"
           placeholder="Buscar por titulo ou observacao..."
-          class="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-1"
+          class="flex-1 min-w-0 px-3.5 py-2 text-sm rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-1"
         />
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <button data-filter="all" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Todos</button>
-          <button data-filter="pending" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Pendentes</button>
-          <button data-filter="done" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Concluidos</button>
-          <button data-filter="failed" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Falhas</button>
-          <button data-filter="na" class="filter-btn cf-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">N/A</button>
+        <div class="flex flex-wrap items-center gap-1.5 text-sm">
+          <button data-filter="all" class="filter-btn cf-btn px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Todos</button>
+          <button data-filter="pending" class="filter-btn cf-btn px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Pendentes</button>
+          <button data-filter="done" class="filter-btn cf-btn px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Concluidos</button>
+          <button data-filter="failed" class="filter-btn cf-btn px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">Falhas</button>
+          <button data-filter="na" class="filter-btn cf-btn px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium cursor-pointer">N/A</button>
         </div>
       </div>
 
       <!-- Actions -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--border)] text-sm">
         <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-expand-all" type="button" class="cf-btn px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Expandir tudo</button>
-          <button id="btn-collapse-all" type="button" class="cf-btn px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Recolher tudo</button>
-          <button id="btn-toggle-add" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">+ Adicionar item</button>
-          <button id="btn-copy-report" type="button" class="cf-btn px-2.5 py-1 rounded-md cursor-pointer font-medium" style="background-color: var(--primary); color: var(--primary-foreground);">Copiar relatorio para IA</button>
+          <button id="btn-expand-all" type="button" class="cf-btn px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Expandir tudo</button>
+          <button id="btn-collapse-all" type="button" class="cf-btn px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">Recolher tudo</button>
+          <button id="btn-toggle-add" type="button" class="cf-btn px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">+ Adicionar item</button>
+          <button id="btn-copy-report" type="button" class="cf-btn px-3.5 py-1.5 rounded-md cursor-pointer font-medium" style="background-color: var(--primary); color: var(--primary-foreground);">Copiar relatorio para IA</button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-save-json" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Salvar JSON</button>
-          <button id="btn-load-json" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Carregar JSON</button>
-          <button id="btn-export-html" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Exportar HTML</button>
-          <button id="btn-reset" type="button" class="cf-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Zerar</button>
+          <button id="btn-save-json" type="button" class="cf-btn px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Salvar JSON</button>
+          <button id="btn-load-json" type="button" class="cf-btn px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Carregar JSON</button>
+          <button id="btn-export-html" type="button" class="cf-btn px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Exportar HTML</button>
+          <button id="btn-reset" type="button" class="cf-btn px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Zerar</button>
           <input id="file-load-input" type="file" accept=".json,application/json" class="hidden" />
         </div>
       </div>
 
       <!-- Add Item Panel -->
-      <div id="add-item-panel" class="hidden pt-2 border-t border-[var(--border)] flex flex-col sm:flex-row gap-2 text-xs">
-        <select id="add-block-select" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"></select>
-        <input id="add-item-text" type="text" placeholder="Descreva o novo item de teste ou tarefa..." class="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
-        <button id="btn-confirm-add" type="button" class="cf-btn px-3 py-1.5 rounded-lg font-medium cursor-pointer" style="background-color: var(--primary); color: var(--primary-foreground);">Adicionar</button>
+      <div id="add-item-panel" class="hidden pt-2.5 border-t border-[var(--border)] flex flex-col sm:flex-row gap-2 text-sm">
+        <select id="add-block-select" class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"></select>
+        <input id="add-item-text" type="text" placeholder="Descreva o novo item de teste ou tarefa..." class="flex-1 min-w-0 px-3.5 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        <button id="btn-confirm-add" type="button" class="cf-btn px-4 py-2 rounded-lg font-medium cursor-pointer" style="background-color: var(--primary); color: var(--primary-foreground);">Adicionar</button>
       </div>
 
-      <div id="toast" class="hidden text-xs font-medium px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)]"></div>
+      <div id="toast" class="hidden text-sm font-medium px-3.5 py-2 rounded-md bg-[var(--secondary)] text-[var(--foreground)]"></div>
     </header>
 
     <!-- Blocks Container -->
@@ -360,15 +362,15 @@
 
         const header = document.createElement('button');
         header.type = 'button';
-        header.className = 'w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer hover:opacity-90 border-b border-[var(--border)]';
+        header.className = 'w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left cursor-pointer hover:opacity-90 border-b border-[var(--border)]';
         header.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="font-mono text-xs text-[var(--muted-foreground)]">${isCollapsed ? '[+]' : '[-]'}</span>
-            <h2 class="text-sm font-semibold truncate"></h2>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-mono text-sm text-[var(--muted-foreground)]">${isCollapsed ? '[+]' : '[-]'}</span>
+            <h2 class="text-base sm:text-lg font-semibold truncate"></h2>
           </div>
-          <div class="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
+          <div class="flex items-center gap-2 shrink-0 text-sm font-mono tabular-nums">
             ${blockFails > 0 ? `<span style="color: var(--error);">${blockFails} falha${blockFails > 1 ? 's' : ''}</span>` : ''}
-            <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${blockDone}/${blockTotal}</span>
+            <span class="px-2.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">${blockDone}/${blockTotal}</span>
           </div>
         `;
         header.querySelector('h2').textContent = block.title;
@@ -391,11 +393,11 @@
             const noteVal = state.notes[id] || '';
 
             const row = document.createElement('div');
-            row.className = `px-4 py-2.5 flex flex-col gap-2 ${isFailed ? 'border-l-4' : ''}`;
+            row.className = `px-4 py-3.5 flex flex-col gap-2.5 ${isFailed ? 'border-l-4' : ''}`;
             if (isFailed) row.style.borderLeftColor = 'var(--error)';
 
             const top = document.createElement('div');
-            top.className = 'flex items-start gap-3';
+            top.className = 'flex items-start gap-3.5';
 
             const cb = document.createElement('input');
             cb.type = 'checkbox';
@@ -408,7 +410,7 @@
             });
 
             const lbl = document.createElement('span');
-            lbl.className = `flex-1 text-xs leading-relaxed cursor-pointer select-none ${
+            lbl.className = `flex-1 text-sm sm:text-base leading-relaxed cursor-pointer select-none ${
               isDone || isNA ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'
             }`;
             lbl.textContent = text;
@@ -419,11 +421,11 @@
             });
 
             const actions = document.createElement('div');
-            actions.className = 'flex items-center gap-1.5 shrink-0';
+            actions.className = 'flex items-center gap-2 shrink-0';
 
             const failBtn = document.createElement('button');
             failBtn.type = 'button';
-            failBtn.className = 'cf-btn px-2 py-0.5 text-xs rounded border cursor-pointer';
+            failBtn.className = 'cf-btn px-2.5 py-1 text-sm rounded border cursor-pointer';
             failBtn.textContent = isFailed ? 'Falhou' : 'Falha';
             failBtn.style.borderColor = isFailed ? 'var(--error)' : 'var(--border)';
             failBtn.style.color = isFailed ? 'var(--error)' : 'var(--muted-foreground)';
@@ -435,7 +437,7 @@
 
             const naBtn = document.createElement('button');
             naBtn.type = 'button';
-            naBtn.className = 'cf-btn px-2 py-0.5 text-xs rounded border cursor-pointer';
+            naBtn.className = 'cf-btn px-2.5 py-1 text-sm rounded border cursor-pointer';
             naBtn.textContent = 'N/A';
             naBtn.style.borderColor = isNA ? 'var(--warning, #f59e0b)' : 'var(--border)';
             naBtn.style.color = isNA ? 'var(--warning, #f59e0b)' : 'var(--muted-foreground)';
@@ -451,7 +453,7 @@
             if (isCustom) {
               const delBtn = document.createElement('button');
               delBtn.type = 'button';
-              delBtn.className = 'cf-btn px-1.5 py-0.5 text-xs rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer';
+              delBtn.className = 'cf-btn px-2 py-1 text-sm rounded border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer';
               delBtn.textContent = 'x';
               delBtn.title = 'Remover item adicionado';
               delBtn.addEventListener('click', () => {
@@ -474,7 +476,7 @@
               noteInput.type = 'text';
               noteInput.value = noteVal;
               noteInput.placeholder = 'Descreva o erro ou observacao deste item...';
-              noteInput.className = 'ml-7 px-2.5 py-1 text-xs rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none';
+              noteInput.className = 'ml-9 px-3 py-2 text-sm rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none';
               noteInput.addEventListener('input', () => {
                 state.notes[id] = noteInput.value;
                 saveState(false);
@@ -685,9 +687,32 @@
       }
     });
 
+    // Font size zoom controls (A- / A+)
+    function initFontScale() {
+      let scale = 16;
+      try {
+        const saved = Number(localStorage.getItem('checkforge_font_px'));
+        if (saved >= 12 && saved <= 24) scale = saved;
+      } catch (e) {}
+      const apply = () => {
+        document.documentElement.style.fontSize = scale + 'px';
+        try { localStorage.setItem('checkforge_font_px', String(scale)); } catch (e) {}
+      };
+      apply();
+      document.getElementById('btn-font-down').addEventListener('click', () => {
+        scale = Math.max(12, scale - 2);
+        apply();
+      });
+      document.getElementById('btn-font-up').addEventListener('click', () => {
+        scale = Math.min(24, scale + 2);
+        apply();
+      });
+    }
+
     // Boot
     (async function boot() {
       detectStandaloneTheme();
+      initFontScale();
       document.getElementById('cf-title').textContent = CONFIG.title || 'Checklist Interativo';
       document.getElementById('cf-subtitle').textContent = CONFIG.subtitle || '';
       populateBlockSelect();
