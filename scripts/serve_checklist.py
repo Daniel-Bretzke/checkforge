@@ -2,15 +2,28 @@
 """Lightweight local server for CheckForge with atomic JSON disk persistence."""
 
 import argparse
+import base64
 import json
 import os
+import random
+import re
 import sys
+import time
+import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+MIME_BY_EXT = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
 
-def make_handler(html_path: Path, state_path: Path):
+
+def make_handler(html_path: Path, state_path: Path, assets_dir: Path):
     class CheckForgeHandler(BaseHTTPRequestHandler):
         def _send_bytes(self, code: int, content_type: str, data: bytes) -> None:
             self.send_response(code)
@@ -30,6 +43,16 @@ def make_handler(html_path: Path, state_path: Path):
                     self._send_bytes(500, "text/plain; charset=utf-8", str(exc).encode("utf-8"))
                 return
 
+            if path.startswith("/assets/"):
+                file_name = Path(urllib.parse.unquote(path[len("/assets/"):])).name
+                target = assets_dir / file_name
+                if not target.exists():
+                    self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
+                    return
+                mime = MIME_BY_EXT.get(target.suffix.lower(), "application/octet-stream")
+                self._send_bytes(200, mime, target.read_bytes())
+                return
+
             if path == "/state":
                 if state_path.exists():
                     try:
@@ -45,6 +68,34 @@ def make_handler(html_path: Path, state_path: Path):
 
         def do_POST(self) -> None:
             path = self.path.split("?", 1)[0]
+            if path == "/upload":
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    data_url = str(body.get("dataUrl", ""))
+                    m = re.match(r"^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", data_url)
+                    if not m:
+                        raise ValueError("Invalid image dataUrl")
+                    ext = m.group(1).lower().replace("jpeg", "jpg")
+                    if ext not in ("png", "jpg", "webp", "gif"):
+                        ext = "png"
+                    safe_item = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("itemId", "item"))) or "item"
+                    file_name = f"{safe_item}_{int(time.time() * 1000)}_{random.randint(0, 999)}.{ext}"
+                    assets_dir.mkdir(parents=True, exist_ok=True)
+                    target = assets_dir / file_name
+                    target.write_bytes(base64.b64decode(m.group(2)))
+                    resp = json.dumps({
+                        "ok": True,
+                        "url": f"/assets/{urllib.parse.quote(file_name)}",
+                        "name": body.get("name") or file_name,
+                        "filePath": str(target),
+                    }).encode("utf-8")
+                    self._send_bytes(200, "application/json; charset=utf-8", resp)
+                except Exception as exc:
+                    err = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
+                    self._send_bytes(400, "application/json; charset=utf-8", err)
+                return
+
             if path != "/state":
                 self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
                 return
@@ -88,8 +139,9 @@ def main() -> None:
         if args.state
         else html_path.with_name(f"{html_path.stem}_state.json")
     )
+    assets_dir = state_path.parent / f"{html_path.stem}_assets"
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(html_path, state_path))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(html_path, state_path, assets_dir))
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/"
 

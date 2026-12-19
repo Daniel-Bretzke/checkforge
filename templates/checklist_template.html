@@ -133,6 +133,15 @@
     <main id="blocks-container" class="space-y-3"></main>
   </div>
 
+  <!-- Hidden Image Picker & Lightbox Modal -->
+  <input id="img-upload-input" type="file" accept="image/*" multiple class="hidden" />
+  <div id="img-lightbox" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.82);">
+    <div class="relative max-w-5xl max-h-[90vh] flex flex-col items-end gap-2">
+      <button id="img-lightbox-close" type="button" class="cf-btn px-3 py-1 rounded-md text-sm font-medium cursor-pointer" style="background-color: var(--card); color: var(--foreground); border: 1px solid var(--border);">Fechar (Esc)</button>
+      <img id="img-lightbox-img" src="" alt="Preview" class="max-w-full max-h-[82vh] rounded-lg border border-[var(--border)] object-contain" />
+    </div>
+  </div>
+
   <script>
     // __CHECKFORGE_CONFIG_START__
     const CONFIG = __CHECKFORGE_CONFIG__;
@@ -149,6 +158,8 @@
     let persistMode = 'temp'; // 'disk' | 'local' | 'temp'
     let diskSaveTimer = null;
     let fileHandle = null;
+    let openNoteIds = new Set();
+    let pendingUploadItemId = null;
 
     function normalizeState(raw) {
       const s = raw && typeof raw === 'object' ? raw : {};
@@ -157,6 +168,7 @@
         updatedAt: s.updatedAt || null,
         status: s.status && typeof s.status === 'object' ? { ...s.status } : {},
         notes: s.notes && typeof s.notes === 'object' ? { ...s.notes } : {},
+        images: s.images && typeof s.images === 'object' ? { ...s.images } : {},
         collapsed: s.collapsed && typeof s.collapsed === 'object' ? { ...s.collapsed } : {},
         customItems: Array.isArray(s.customItems) ? s.customItems.slice() : []
       };
@@ -390,7 +402,6 @@
             const isDone = st === 'done';
             const isFailed = st === 'failed';
             const isNA = st === 'na';
-            const noteVal = state.notes[id] || '';
 
             const row = document.createElement('div');
             row.className = `px-4 py-3.5 flex flex-col gap-2.5 ${isFailed ? 'border-l-4' : ''}`;
@@ -421,7 +432,39 @@
             });
 
             const actions = document.createElement('div');
-            actions.className = 'flex items-center gap-2 shrink-0';
+            actions.className = 'flex flex-wrap items-center gap-1.5 shrink-0';
+
+            const noteVal = state.notes[id] || '';
+            const itemImages = Array.isArray(state.images[id]) ? state.images[id] : [];
+            const noteVisible = isFailed || !!noteVal || openNoteIds.has(id);
+
+            const noteBtn = document.createElement('button');
+            noteBtn.type = 'button';
+            noteBtn.className = 'cf-btn px-2.5 py-1 text-sm rounded border cursor-pointer';
+            noteBtn.textContent = noteVal ? 'Nota*' : 'Nota';
+            noteBtn.style.borderColor = noteVisible ? 'var(--primary)' : 'var(--border)';
+            noteBtn.style.color = noteVisible ? 'var(--primary)' : 'var(--muted-foreground)';
+            noteBtn.addEventListener('click', () => {
+              if (openNoteIds.has(id) && !noteVal && !isFailed) {
+                openNoteIds.delete(id);
+              } else {
+                openNoteIds.add(id);
+              }
+              render();
+              const inp = document.querySelector(`[data-note-for="${id}"]`);
+              if (inp) inp.focus();
+            });
+
+            const imgBtn = document.createElement('button');
+            imgBtn.type = 'button';
+            imgBtn.className = 'cf-btn px-2.5 py-1 text-sm rounded border cursor-pointer';
+            imgBtn.textContent = itemImages.length > 0 ? `+ Img (${itemImages.length})` : '+ Img';
+            imgBtn.style.borderColor = itemImages.length > 0 ? 'var(--primary)' : 'var(--border)';
+            imgBtn.style.color = itemImages.length > 0 ? 'var(--primary)' : 'var(--muted-foreground)';
+            imgBtn.addEventListener('click', () => {
+              pendingUploadItemId = id;
+              document.getElementById('img-upload-input').click();
+            });
 
             const failBtn = document.createElement('button');
             failBtn.type = 'button';
@@ -447,6 +490,8 @@
               render();
             });
 
+            actions.appendChild(noteBtn);
+            actions.appendChild(imgBtn);
             actions.appendChild(failBtn);
             actions.appendChild(naBtn);
 
@@ -460,6 +505,8 @@
                 state.customItems = state.customItems.filter(ci => ci.id !== id);
                 delete state.status[id];
                 delete state.notes[id];
+                delete state.images[id];
+                openNoteIds.delete(id);
                 saveState(true);
                 render();
               });
@@ -471,17 +518,68 @@
             top.appendChild(actions);
             row.appendChild(top);
 
-            if (isFailed || noteVal) {
+            if (noteVisible) {
               const noteInput = document.createElement('input');
               noteInput.type = 'text';
+              noteInput.dataset.noteFor = id;
               noteInput.value = noteVal;
-              noteInput.placeholder = 'Descreva o erro ou observacao deste item...';
+              noteInput.placeholder = 'Adicione observacao, detalhe ou cole uma imagem (Ctrl+V)...';
               noteInput.className = 'ml-9 px-3 py-2 text-sm rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none';
               noteInput.addEventListener('input', () => {
                 state.notes[id] = noteInput.value;
                 saveState(false);
               });
+              noteInput.addEventListener('paste', async (e) => {
+                const items = e.clipboardData && e.clipboardData.items;
+                if (!items) return;
+                const files = [];
+                for (const it of items) {
+                  if (it.type && it.type.startsWith('image/')) {
+                    const f = it.getAsFile();
+                    if (f) files.push(f);
+                  }
+                }
+                if (files.length > 0) {
+                  e.preventDefault();
+                  await attachImagesToItem(id, files);
+                }
+              });
               row.appendChild(noteInput);
+            }
+
+            if (itemImages.length > 0) {
+              const gallery = document.createElement('div');
+              gallery.className = 'ml-9 flex flex-wrap gap-2.5 pt-1';
+              itemImages.forEach((imgObj, idx) => {
+                const wrap = document.createElement('div');
+                wrap.className = 'relative group rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]';
+
+                const thumb = document.createElement('img');
+                thumb.src = imgObj.url;
+                thumb.alt = imgObj.name || 'Anexo';
+                thumb.className = 'h-20 w-28 object-cover cursor-pointer block';
+                thumb.addEventListener('click', () => openLightbox(imgObj.url));
+
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.textContent = 'x';
+                rm.title = 'Remover imagem';
+                rm.className = 'absolute top-1 right-1 px-1.5 py-0.5 text-xs rounded cursor-pointer font-bold';
+                rm.style.backgroundColor = 'rgba(0,0,0,0.72)';
+                rm.style.color = '#ffffff';
+                rm.addEventListener('click', (ev) => {
+                  ev.stopPropagation();
+                  state.images[id].splice(idx, 1);
+                  if (state.images[id].length === 0) delete state.images[id];
+                  saveState(true);
+                  render();
+                });
+
+                wrap.appendChild(thumb);
+                wrap.appendChild(rm);
+                gallery.appendChild(wrap);
+              });
+              row.appendChild(gallery);
             }
 
             list.appendChild(row);
@@ -577,28 +675,123 @@
       showToast('HTML atualizado exportado com suas marcacoes.');
     }
 
+    function openLightbox(src) {
+      document.getElementById('img-lightbox-img').src = src;
+      document.getElementById('img-lightbox').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('img-lightbox').classList.add('hidden');
+      document.getElementById('img-lightbox-img').src = '';
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressImageDataUrl(dataUrl, maxWidth = 1280, quality = 0.82) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function attachImagesToItem(itemId, fileList) {
+      const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+      if (files.length === 0) return;
+      if (!Array.isArray(state.images[itemId])) state.images[itemId] = [];
+
+      for (const file of files) {
+        try {
+          const rawUrl = await readFileAsDataUrl(file);
+          const compactUrl = await compressImageDataUrl(rawUrl, 1280, 0.82);
+          if (persistMode === 'disk') {
+            const res = await fetch('/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ itemId, name: file.name || 'anexo.jpg', dataUrl: compactUrl })
+            });
+            if (res.ok) {
+              const info = await res.json();
+              state.images[itemId].push({
+                url: info.url,
+                name: info.name,
+                filePath: info.filePath || null
+              });
+              continue;
+            }
+          }
+          state.images[itemId].push({
+            url: compactUrl,
+            name: file.name || 'anexo.jpg',
+            filePath: null
+          });
+        } catch (e) {
+          showToast('Erro ao anexar imagem.');
+        }
+      }
+      saveState(true);
+      render();
+      showToast(files.length > 1 ? `${files.length} imagens anexadas.` : 'Imagem anexada.');
+    }
+
     function buildMarkdownReport() {
       const blocks = getAllBlocksWithItems();
       const failedLines = [];
+      const notedLines = [];
       let total = 0, done = 0, na = 0;
       for (const b of blocks) {
         const shortBlock = b.title.split('—')[0].trim();
         for (const [id, text] of b.items) {
           const st = state.status[id] || 'pending';
-          if (st === 'na') { na++; continue; }
-          total++;
-          if (st === 'done') done++;
+          if (st === 'na') { na++; }
+          else {
+            total++;
+            if (st === 'done') done++;
+          }
+          const note = state.notes[id] ? ` — Obs: ${state.notes[id]}` : '';
+          const imgs = Array.isArray(state.images[id]) ? state.images[id] : [];
+          const imgStr = imgs.length > 0
+            ? ` — Imagens: ${imgs.map(im => im.filePath || im.name || 'anexo').join(', ')}`
+            : '';
+
           if (st === 'failed') {
-            const note = state.notes[id] ? ` — Obs: ${state.notes[id]}` : '';
-            failedLines.push(`- [${shortBlock}] ${text}${note}`);
+            failedLines.push(`- [${shortBlock}] ${text}${note}${imgStr}`);
+          } else if (note || imgStr) {
+            const tag = st === 'done' ? 'OK' : st === 'na' ? 'N/A' : 'Pendente';
+            notedLines.push(`- [${shortBlock} | ${tag}] ${text}${note}${imgStr}`);
           }
         }
       }
-      const header = `## Relatorio: ${CONFIG.title} (${done}/${total} concluidos, ${failedLines.length} falha(s)${na ? `, ${na} N/A` : ''})`;
+      const parts = [
+        `## Relatorio: ${CONFIG.title} (${done}/${total} concluidos, ${failedLines.length} falha(s)${na ? `, ${na} N/A` : ''})`
+      ];
       if (failedLines.length > 0) {
-        return `${header}\n\n### Falhas encontradas\n${failedLines.join('\n')}`;
+        parts.push(`### Falhas encontradas\n${failedLines.join('\n')}`);
+      } else {
+        parts.push('Nenhuma falha marcada ate o momento.');
       }
-      return `${header}\n\nNenhuma falha marcada ate o momento.`;
+      if (notedLines.length > 0) {
+        parts.push(`### Observacoes e anexos em outros itens\n${notedLines.join('\n')}`);
+      }
+      return parts.join('\n\n');
     }
 
     // Bind events
@@ -670,8 +863,25 @@
       e.target.value = '';
     });
 
+    document.getElementById('img-upload-input').addEventListener('change', async (e) => {
+      if (pendingUploadItemId && e.target.files && e.target.files.length > 0) {
+        await attachImagesToItem(pendingUploadItemId, e.target.files);
+      }
+      pendingUploadItemId = null;
+      e.target.value = '';
+    });
+
+    document.getElementById('img-lightbox-close').addEventListener('click', closeLightbox);
+    document.getElementById('img-lightbox').addEventListener('click', (e) => {
+      if (e.target.id === 'img-lightbox') closeLightbox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+
     document.getElementById('btn-reset').addEventListener('click', () => {
       state = normalizeState({});
+      openNoteIds.clear();
       saveState(true);
       render();
       showToast('Todas as marcacoes foram zeradas.');

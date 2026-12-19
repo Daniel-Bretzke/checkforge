@@ -47,6 +47,15 @@ const stem = path.basename(htmlPath, path.extname(htmlPath));
 const statePath = args.state
   ? path.resolve(args.state)
   : path.join(path.dirname(htmlPath), `${stem}_state.json`);
+const assetsDir = path.join(path.dirname(statePath), `${stem}_assets`);
+
+const MIME_BY_EXT = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
@@ -66,6 +75,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && urlPath.startsWith('/assets/')) {
+    const fileName = path.basename(decodeURIComponent(urlPath.slice('/assets/'.length)));
+    const targetPath = path.join(assetsDir, fileName);
+    if (!fs.existsSync(targetPath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(fileName).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_BY_EXT[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
+    res.end(fs.readFileSync(targetPath));
+    return;
+  }
+
   if (req.method === 'GET' && urlPath === '/state') {
     const data = fs.existsSync(statePath) ? fs.readFileSync(statePath) : Buffer.from('{}');
     res.writeHead(200, {
@@ -73,6 +99,37 @@ const server = http.createServer((req, res) => {
       'Cache-Control': 'no-store',
     });
     res.end(data);
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/upload') {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => {
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const dataUrl = String(body.dataUrl || '');
+        const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (!match) throw new Error('Invalid image dataUrl');
+        let ext = match[1].toLowerCase().replace('jpeg', 'jpg');
+        if (!['png', 'jpg', 'webp', 'gif'].includes(ext)) ext = 'png';
+        const safeItem = String(body.itemId || 'item').replace(/[^a-zA-Z0-9_-]/g, '');
+        const fileName = `${safeItem}_${Date.now()}_${Math.floor(Math.random() * 1000)}.${ext}`;
+        fs.mkdirSync(assetsDir, { recursive: true });
+        const targetPath = path.join(assetsDir, fileName);
+        fs.writeFileSync(targetPath, Buffer.from(match[2], 'base64'));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          ok: true,
+          url: `/assets/${encodeURIComponent(fileName)}`,
+          name: body.name || fileName,
+          filePath: targetPath,
+        }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: String(err) }));
+      }
+    });
     return;
   }
 
